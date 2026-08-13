@@ -21,8 +21,11 @@
 
   <aside id="sidebar">
     <div id="sidebar-head">
-      <span>Chapters</span>
-      <button id="rescan-btn" type="button" title="Re-scan the audio folder">Rescan</button>
+      <span id="sidebar-title">Chapters</span>
+      <span id="sidebar-head-buttons">
+        <button id="rescan-btn" type="button" title="Re-scan the audio folder">Rescan</button>
+        <button id="collapse-btn" type="button" title="Collapse the chapter list">&#171;</button>
+      </span>
     </div>
     <ul id="chapter-list"></ul>
   </aside>
@@ -31,21 +34,20 @@
     <div id="center-empty" hidden>
       <p>No audio files found in the mounted folder.</p>
     </div>
-    <div id="now-playing" hidden>
-      <h2 id="np-title"></h2>
-      <div id="np-meta"></div>
-      <div id="timeline">
-        <div id="timeline-track"></div>
-        <div id="timeline-ticks"></div>
+
+    <div id="center-no-book" hidden>
+      <p>No ebook in the folder. Drop an <code>.epub</code> beside the audio to read along here.</p>
+    </div>
+
+    <div id="reader" hidden>
+      <div id="reader-chrome">
+        <select id="reader-toc" title="Table of contents"></select>
+        <span id="reader-nav">
+          <button id="reader-prev" type="button">&#8249; prev</button>
+          <button id="reader-next" type="button">next &#8250;</button>
+        </span>
       </div>
-      <div id="np-status-row">
-        <label for="np-status">Status:</label>
-        <select id="np-status">
-          <option value="unreviewed">Unreviewed</option>
-          <option value="reviewed">Reviewed</option>
-          <option value="approved">Approved</option>
-        </select>
-      </div>
+      <div id="reader-view"></div>
     </div>
   </main>
 
@@ -67,16 +69,23 @@
 
   <footer id="transport">
     <audio id="player" preload="metadata"></audio>
-    <div id="transport-buttons">
-      <button id="back30" type="button">-30s</button>
-      <button id="back10" type="button">-10s</button>
-      <button id="playpause" type="button">Play</button>
-      <button id="fwd10" type="button">+10s</button>
-      <button id="fwd30" type="button">+30s</button>
+    <div id="transport-row1">
+      <div id="transport-info"></div>
+      <div id="transport-buttons">
+        <button id="back30" type="button">-30s</button>
+        <button id="back10" type="button">-10s</button>
+        <button id="playpause" type="button">Play</button>
+        <button id="fwd10" type="button">+10s</button>
+        <button id="fwd30" type="button">+30s</button>
+      </div>
+      <div id="transport-row1-spacer"></div>
     </div>
     <div id="seek-row">
       <span id="time-elapsed">0:00</span>
-      <input id="seekbar" type="range" min="0" max="1000" value="0" step="1">
+      <div id="seek-wrap">
+        <div id="seek-ticks"></div>
+        <input id="seekbar" type="range" min="0" max="1000" value="0" step="1">
+      </div>
       <span id="time-total">0:00</span>
     </div>
     <div id="speed-row">
@@ -85,6 +94,14 @@
       <button class="speed" data-speed="1.25" type="button">1.25x</button>
       <button class="speed" data-speed="1.5" type="button">1.5x</button>
       <button class="speed" data-speed="2" type="button">2x</button>
+      <span id="transport-status-wrap">
+        <label for="transport-status">Status:</label>
+        <select id="transport-status">
+          <option value="unreviewed">Unreviewed</option>
+          <option value="reviewed">Reviewed</option>
+          <option value="approved">Approved</option>
+        </select>
+      </span>
     </div>
   </footer>
 
@@ -96,6 +113,8 @@
   </div>
 
 </div>
+<script src="/vendor/jszip.min.js"></script>
+<script src="/vendor/epub.min.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@ const S = {
   chapters: [],
   skipped: [],
   orphans: [],
+  ebook: null,          // filename of the claimed epub, if any
   current: null,        // filename of the selected chapter
   notes: [],            // notes of the current chapter, as served
   playing: false,
@@ -20,6 +21,8 @@ const S = {
   bannerDismissed: false,
   notesMtimes: {},      // filename -> notes_mtime from the last poll
   statusMenu: null,     // open status menu element, if any
+  book: null,           // epub.js Book for the open ebook
+  rendition: null,      // epub.js Rendition
 };
 
 const SPEEDS = [1, 1.25, 1.5, 2];
@@ -30,11 +33,7 @@ const els = {
   banner: $("banner"),
   bannerText: $("banner-text"),
   centerEmpty: $("center-empty"),
-  nowPlaying: $("now-playing"),
-  npTitle: $("np-title"),
-  npMeta: $("np-meta"),
-  npStatus: $("np-status"),
-  timelineTicks: $("timeline-ticks"),
+  centerNoBook: $("center-no-book"),
   notesList: $("notes-list"),
   notesCount: $("notes-count"),
   chip: $("chip"),
@@ -48,6 +47,13 @@ const els = {
   timeTotal: $("time-total"),
   settingsPanel: $("settings-panel"),
   settingAutopause: $("setting-autopause"),
+  center: $("center"),
+  reader: $("reader"),
+  readerView: $("reader-view"),
+  readerToc: $("reader-toc"),
+  transportInfo: $("transport-info"),
+  transportStatus: $("transport-status"),
+  seekTicks: $("seek-ticks"),
 };
 
 /* ---------- helpers ---------- */
@@ -109,12 +115,13 @@ async function loadChapters({ keepSelection = true } = {}) {
   S.chapters = data.chapters;
   S.skipped = data.skipped;
   S.orphans = data.orphans;
+  setEbook(data.ebook);
   renderSidebar();
   renderBanner();
 
   if (S.chapters.length === 0) {
     els.centerEmpty.hidden = false;
-    els.nowPlaying.hidden = true;
+    els.centerNoBook.hidden = true;
     S.current = null;
     return;
   }
@@ -123,7 +130,7 @@ async function loadChapters({ keepSelection = true } = {}) {
   if (!keepSelection || !currentChapter()) {
     selectChapter(pickInitialChapter().filename, { autoplay: false });
   } else {
-    renderNowPlaying();
+    renderTransportInfo();
   }
 }
 
@@ -242,40 +249,42 @@ async function selectChapter(filename, { autoplay = false, position = null } = {
   if (autoplay) els.player.play().catch(() => {});
 
   renderSidebar();
-  renderNowPlaying();
+  renderTransportInfo();
   await loadNotes();
 }
 
-function renderNowPlaying() {
+function renderTransportInfo() {
   const c = currentChapter();
-  if (!c) return;
-  els.nowPlaying.hidden = false;
-  els.npTitle.textContent = c.name;
-  const bits = [];
-  bits.push(c.duration != null ? `${fmtTime(c.duration)} total` : "duration unknown");
-  bits.push(`${c.note_count} note${c.note_count === 1 ? "" : "s"}`);
-  bits.push(`${c.open_count} open`);
-  if (c.untested_format) bits.push("untested format");
-  els.npMeta.textContent = bits.join("  ·  ");
-  els.npStatus.value = c.status;
-  renderTimeline();
+  if (!c) {
+    els.transportInfo.textContent = "";
+    return;
+  }
+  els.transportInfo.textContent = "";
+  const name = document.createElement("span");
+  name.className = "ti-name";
+  name.textContent = c.name;
+  els.transportInfo.appendChild(name);
+  els.transportInfo.appendChild(document.createTextNode(
+    `  ·  ${c.open_count} open of ${c.note_count}`));
+  els.transportStatus.value = c.status;
+  renderSeekTicks();
 }
 
-function renderTimeline() {
+function renderSeekTicks() {
   const c = currentChapter();
-  els.timelineTicks.textContent = "";
+  els.seekTicks.textContent = "";
   if (!c || !c.duration) return;
-  S.notes.forEach((note) => {
+  for (const note of S.notes) {
     const tick = document.createElement("div");
-    tick.className = "tick" + (note.done ? " done" : "");
+    tick.className = "seek-tick" + (note.done ? " done" : "");
     tick.style.left = `${Math.min(100, (note.seconds / c.duration) * 100)}%`;
     tick.title = `${note.timestamp}  ${note.text.split("\n")[0]}`;
     tick.addEventListener("click", () => {
       seekTo(note.seconds);
       highlightNote(note.index);
     });
-    els.timelineTicks.appendChild(tick);
-  });
+    els.seekTicks.appendChild(tick);
+  }
 }
 
 function seekTo(seconds) {
@@ -302,13 +311,13 @@ async function loadNotes() {
   const data = await api(`/api/notes/${encodeURIComponent(S.current)}`);
   S.notes = data.notes;
   renderNotes();
-  renderTimeline();
+  renderSeekTicks();
 }
 
 function applyNotesPayload(data) {
   S.notes = data.notes;
   renderNotes();
-  renderTimeline();
+  renderSeekTicks();
   refreshCounts();
 }
 
@@ -319,7 +328,7 @@ function refreshCounts() {
     c.open_count = S.notes.filter((n) => !n.done).length;
   }
   renderSidebar();
-  renderNowPlaying();
+  renderTransportInfo();
 }
 
 function renderNotes() {
@@ -584,7 +593,7 @@ function startRename(li, chapter) {
       }
       renderSidebar();
       renderBanner();
-      renderNowPlaying();
+      renderTransportInfo();
     } catch (err) {
       alert(`Rename failed: ${err.message}`);
       cancel();
@@ -612,7 +621,7 @@ async function setStatus(filename, status) {
     const c = S.chapters.find((ch) => ch.filename === filename);
     if (c) c.status = status;
     renderSidebar();
-    renderNowPlaying();
+    renderTransportInfo();
   } catch (err) {
     alert(`Could not set status: ${err.message}`);
   }
@@ -686,7 +695,7 @@ async function poll() {
       }
       if (sidebarDirty && !editing) {
         renderSidebar();
-        renderNowPlaying();
+        renderTransportInfo();
       }
     }
 
@@ -791,10 +800,115 @@ els.restamp.addEventListener("click", () => {
   renderChip();
 });
 
-/* ---------- status select in center panel ---------- */
+/* ---------- status selects (center panel and transport) ---------- */
 
-els.npStatus.addEventListener("change", () => {
-  if (S.current) setStatus(S.current, els.npStatus.value);
+els.transportStatus.addEventListener("change", () => {
+  if (S.current) setStatus(S.current, els.transportStatus.value);
+});
+
+/* ---------- ebook reader ---------- */
+
+function setEbook(filename) {
+  if (filename === S.ebook) return;
+  S.ebook = filename;
+  if (S.book) {
+    S.book.destroy();
+    S.book = null;
+    S.rendition = null;
+  }
+  els.readerView.textContent = "";
+  if (filename) {
+    els.center.classList.add("reading");
+    els.reader.hidden = false;
+    els.centerNoBook.hidden = true;
+    initReader(filename);
+  } else {
+    els.center.classList.remove("reading");
+    els.reader.hidden = true;
+    els.centerNoBook.hidden = false;
+    renderTransportInfo();
+  }
+}
+
+function initReader(filename) {
+  const book = ePub(`/api/ebook/${encodeURIComponent(filename)}`);
+  S.book = book;
+  const rendition = book.renderTo(els.readerView, {
+    flow: "scrolled-doc",
+    width: "100%",
+    height: "100%",
+  });
+  S.rendition = rendition;
+
+  // The publisher stylesheet hardcodes light-theme colors, so force the
+  // app's palette inside the rendering iframe.
+  rendition.themes.register("app-dark", {
+    "html, body": {
+      "background": "#1d2026 !important",
+      "color": "#d8dbe2 !important",
+    },
+    "p, div, span, li, blockquote, h1, h2, h3, h4, h5, h6": {
+      "color": "#d8dbe2 !important",
+    },
+    "a": { "color": "#4f9cf9 !important" },
+  });
+  rendition.themes.select("app-dark");
+
+  const posKey = `bookpos:${filename}`;
+  const saved = localStorage.getItem(posKey);
+  rendition.display(saved || undefined).catch(() => rendition.display());
+
+  rendition.on("relocated", (location) => {
+    if (location && location.start && location.start.cfi) {
+      localStorage.setItem(posKey, location.start.cfi);
+    }
+    syncTocSelection(location);
+  });
+
+  book.loaded.navigation.then((nav) => {
+    els.readerToc.textContent = "";
+    const addItems = (items, depth) => {
+      for (const item of items) {
+        const opt = document.createElement("option");
+        opt.value = item.href;
+        opt.textContent = `${" ".repeat(depth * 2)}${item.label.trim()}`;
+        els.readerToc.appendChild(opt);
+        if (item.subitems && item.subitems.length) addItems(item.subitems, depth + 1);
+      }
+    };
+    addItems(nav.toc, 0);
+  });
+}
+
+function syncTocSelection(location) {
+  if (!S.book || !location || !location.start) return;
+  const href = location.start.href;
+  for (const opt of els.readerToc.options) {
+    // TOC hrefs can carry fragments; match on the file part.
+    if (opt.value.split("#")[0] === href) {
+      els.readerToc.value = opt.value;
+      return;
+    }
+  }
+}
+
+els.readerToc.addEventListener("change", () => {
+  if (S.rendition && els.readerToc.value) S.rendition.display(els.readerToc.value);
+});
+$("reader-prev").addEventListener("click", () => { if (S.rendition) S.rendition.prev(); });
+$("reader-next").addEventListener("click", () => { if (S.rendition) S.rendition.next(); });
+
+/* ---------- collapsible sidebar ---------- */
+
+function setSidebarCollapsed(collapsed) {
+  document.getElementById("layout").classList.toggle("sidebar-collapsed", collapsed);
+  $("collapse-btn").innerHTML = collapsed ? "&#187;" : "&#171;";
+  $("collapse-btn").title = collapsed ? "Expand the chapter list" : "Collapse the chapter list";
+  localStorage.setItem("sidebarCollapsed", collapsed ? "1" : "0");
+}
+
+$("collapse-btn").addEventListener("click", () => {
+  setSidebarCollapsed(!document.getElementById("layout").classList.contains("sidebar-collapsed"));
 });
 
 /* ---------- settings ---------- */
@@ -850,6 +964,7 @@ document.addEventListener("keydown", (e) => {
 
 (function boot() {
   els.settingAutopause.checked = localStorage.getItem("autopause") !== "0";
+  setSidebarCollapsed(localStorage.getItem("sidebarCollapsed") === "1");
   setSpeed(parseFloat(localStorage.getItem("speed")) || 1);
   loadChapters({ keepSelection: false }).catch((err) => {
     els.centerEmpty.hidden = false;

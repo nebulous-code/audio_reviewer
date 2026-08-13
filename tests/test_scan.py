@@ -73,3 +73,21 @@ def test_scan_untested_format_flag(tmp_path):
     assert by_name["a.wav"]["untested_format"] is False
     assert by_name["b.mp3"]["untested_format"] is True
     assert by_name["b.mp3"]["duration"] is None
+
+
+def test_scan_no_ebook(tmp_path):
+    make_wav(tmp_path / "a.wav")
+    assert scan.scan(tmp_path)["ebook"] is None
+
+
+def test_scan_claims_first_ebook_banners_extras(tmp_path):
+    make_wav(tmp_path / "a.wav")
+    (tmp_path / "Book Two.epub").write_bytes(b"x")
+    (tmp_path / "Book One.epub").write_bytes(b"x")
+    result = scan.scan(tmp_path)
+    assert result["ebook"] == "Book One.epub"
+    reasons = {s["filename"]: s["reason"] for s in result["skipped"]}
+    assert "additional ebook" in reasons["Book Two.epub"]
+    # the claimed epub is neither a chapter nor a skipped file
+    assert all(c["filename"] != "Book One.epub" for c in result["chapters"])
+    assert "Book One.epub" not in reasons

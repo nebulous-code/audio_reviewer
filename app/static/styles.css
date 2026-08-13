@@ -211,56 +211,7 @@ html, body {
   min-height: 0;
 }
 
-#np-title { margin: 0 0 4px; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
-
-#np-meta { color: var(--text-dim); font-size: 13px; margin-bottom: 18px; }
-
-#timeline {
-  position: relative;
-  height: 34px;
-  margin-bottom: 18px;
-}
-
-#timeline-track {
-  position: absolute;
-  top: 15px; left: 0; right: 0;
-  height: 4px;
-  background: var(--bg-raised);
-  border-radius: 2px;
-}
-
-.tick {
-  position: absolute;
-  top: 6px;
-  width: 3px;
-  height: 22px;
-  margin-left: -1px;
-  background: var(--status-reviewed);
-  border-radius: 1px;
-  cursor: pointer;
-}
-
-.tick.done { background: var(--status-unreviewed); }
-.tick:hover { background: var(--accent); }
-
-#np-status-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-dim);
-  font-size: 14px;
-}
-
-#np-status {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 4px 8px;
-}
-
-#center-empty { color: var(--text-dim); padding-top: 40px; text-align: center; }
+#center-empty, #center-no-book { color: var(--text-dim); padding-top: 40px; text-align: center; }
 
 /* -- notes panel -- */
 
@@ -431,6 +382,15 @@ html, body {
   gap: 6px;
 }
 
+/* chapter info left, buttons dead-center: symmetric 1fr wings keep the
+   play button centered regardless of how long the chapter name is */
+#transport-row1 {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
 #transport-buttons {
   display: flex;
   justify-content: center;
@@ -448,7 +408,61 @@ html, body {
   color: var(--text-dim);
 }
 
-#seekbar { flex: 1; accent-color: var(--accent); }
+#seek-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+
+#seekbar { width: 100%; accent-color: var(--accent); }
+
+/* Note markers embedded in the seek bar: thin marks above the track. */
+#seek-ticks {
+  position: absolute;
+  left: 8px;   /* keep marks inside the range thumb's travel */
+  right: 8px;
+  top: -4px;
+  height: 8px;
+  pointer-events: none;
+}
+
+.seek-tick {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 8px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--status-reviewed);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.seek-tick.done { background: var(--status-unreviewed); }
+.seek-tick:hover { background: var(--accent); }
+
+#transport-info {
+  font-size: 13px;
+  color: var(--text-dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#transport-info .ti-name { color: var(--text); font-weight: 600; }
+
+#transport-status-wrap {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#transport-status {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 8px;
+}
 
 #speed-row {
   display: flex;
@@ -493,6 +507,71 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 
 #settings-panel label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+/* -- ebook reader -- */
+
+#reader {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+#reader-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+}
+
+#reader-toc {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 8px;
+  max-width: 60%;
+}
+
+#reader-nav { display: flex; gap: 6px; }
+
+#reader-view {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+#reader-view iframe { border: none; }
+
+/* center panel must not scroll when the reader owns it; the book scrolls inside */
+#center.reading { overflow: hidden; display: flex; flex-direction: column; padding: 14px 18px; }
+#center.reading #reader { flex: 1; }
+
+/* -- collapsed sidebar -- */
+
+#layout.sidebar-collapsed { grid-template-columns: 44px 1fr 400px; }
+#layout.sidebar-collapsed #chapter-list,
+#layout.sidebar-collapsed #sidebar-title,
+#layout.sidebar-collapsed #rescan-btn { display: none; }
+#layout.sidebar-collapsed #sidebar-head { justify-content: center; padding: 10px 4px; }
+
+/* -- reader on narrow screens -- */
+
+@media (max-width: 800px) {
+  #layout.sidebar-collapsed { grid-template-columns: 1fr; }
+  #layout.sidebar-collapsed #sidebar { max-height: none; }
+
+  #center.reading {
+    overflow: hidden;
+    height: 45vh; /* bounded so the notes panel keeps its guaranteed space */
+  }
+}
 
 /* -- narrow screens: stack the three panels, keep the transport pinned -- */
 

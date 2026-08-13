@@ -9,6 +9,7 @@ from . import state as state_mod
 
 AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus"}
 REFUSED_EXTS = {".m4b"}
+EBOOK_EXT = ".epub"
 NOTES_SUFFIX = ".notes.md"
 
 # A number with an optional single decimal part counts as one token, so
@@ -55,6 +56,7 @@ def note_counts(notes_path: Path) -> "tuple[int, int]":
 def scan(root: Path) -> dict:
     chapters = []
     skipped = []
+    ebooks = []
     audio_stems = set()
 
     entries = [p for p in root.iterdir() if p.is_file() and not p.name.startswith(".")]
@@ -64,6 +66,9 @@ def scan(root: Path) -> dict:
         ext = path.suffix.lower()
         if path.name.endswith(NOTES_SUFFIX):
             continue  # sidecars are paired below
+        if ext == EBOOK_EXT:
+            ebooks.append(path.name)
+            continue
         if ext in REFUSED_EXTS:
             skipped.append({"filename": path.name, "reason": "m4b is not supported; embedded chapters would be ignored"})
             continue
@@ -91,5 +96,16 @@ def scan(root: Path) -> dict:
         if p.name.endswith(NOTES_SUFFIX) and p.name[: -len(NOTES_SUFFIX)] not in audio_stems
     )
 
+    # One book at a time: the natural-sort first epub is the book text; any
+    # extras are surfaced in the banner rather than silently ignored.
+    ebooks.sort(key=lambda n: natural_key(Path(n).stem))
+    for extra in ebooks[1:]:
+        skipped.append({"filename": extra, "reason": "additional ebook; only the first is used"})
+
     chapters.sort(key=lambda c: natural_key(c["name"]))
-    return {"chapters": chapters, "skipped": sorted(skipped, key=lambda s: s["filename"]), "orphans": orphans}
+    return {
+        "chapters": chapters,
+        "skipped": sorted(skipped, key=lambda s: s["filename"]),
+        "orphans": orphans,
+        "ebook": ebooks[0] if ebooks else None,
+    }

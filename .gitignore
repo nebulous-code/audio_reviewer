@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# local dev environment (personal, never committed)
+docker-compose.local.yml
+dev-audio/

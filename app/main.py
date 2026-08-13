@@ -121,6 +121,14 @@ def get_audio(name: str) -> FileResponse:
     return FileResponse(path, media_type=media_type)
 
 
+@app.get("/api/ebook/{name}")
+def get_ebook(name: str) -> FileResponse:
+    path = _audio_path(name)
+    if path.suffix.lower() != ".epub":
+        raise HTTPException(status_code=400, detail="Not an epub")
+    return FileResponse(path, media_type="application/epub+zip")
+
+
 @app.get("/api/notes/{name}")
 def get_notes(name: str) -> dict:
     path = _audio_path(name)
