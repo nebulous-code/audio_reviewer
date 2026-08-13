@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Reviewer</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="layout">
+
+  <header id="topbar">
+    <h1>Audio Reviewer</h1>
+    <button id="settings-btn" type="button" title="Settings">Settings</button>
+  </header>
+
+  <div id="banner" hidden>
+    <div id="banner-text"></div>
+    <button id="banner-dismiss" type="button">Dismiss</button>
+  </div>
+
+  <aside id="sidebar">
+    <div id="sidebar-head">
+      <span>Chapters</span>
+      <button id="rescan-btn" type="button" title="Re-scan the audio folder">Rescan</button>
+    </div>
+    <ul id="chapter-list"></ul>
+  </aside>
+
+  <main id="center">
+    <div id="center-empty" hidden>
+      <p>No audio files found in the mounted folder.</p>
+    </div>
+    <div id="now-playing" hidden>
+      <h2 id="np-title"></h2>
+      <div id="np-meta"></div>
+      <div id="timeline">
+        <div id="timeline-track"></div>
+        <div id="timeline-ticks"></div>
+      </div>
+      <div id="np-status-row">
+        <label for="np-status">Status:</label>
+        <select id="np-status">
+          <option value="unreviewed">Unreviewed</option>
+          <option value="reviewed">Reviewed</option>
+          <option value="approved">Approved</option>
+        </select>
+      </div>
+    </div>
+  </main>
+
+  <aside id="notes-panel">
+    <div id="notes-head">
+      <span>Notes</span>
+      <span id="notes-count"></span>
+    </div>
+    <ul id="notes-list"></ul>
+    <div id="composer">
+      <div id="composer-row1">
+        <button id="chip" type="button" title="Click to edit the timestamp">0:00</button>
+        <button id="restamp" type="button" title="Reset to the player's current position">Re-stamp</button>
+      </div>
+      <textarea id="composer-text" rows="2" placeholder="Type a note... (N to focus, Ctrl+Enter to send)"></textarea>
+      <button id="send-btn" type="button">Send</button>
+    </div>
+  </aside>
+
+  <footer id="transport">
+    <audio id="player" preload="metadata"></audio>
+    <div id="transport-buttons">
+      <button id="back30" type="button">-30s</button>
+      <button id="back10" type="button">-10s</button>
+      <button id="playpause" type="button">Play</button>
+      <button id="fwd10" type="button">+10s</button>
+      <button id="fwd30" type="button">+30s</button>
+    </div>
+    <div id="seek-row">
+      <span id="time-elapsed">0:00</span>
+      <input id="seekbar" type="range" min="0" max="1000" value="0" step="1">
+      <span id="time-total">0:00</span>
+    </div>
+    <div id="speed-row">
+      <span>Speed:</span>
+      <button class="speed" data-speed="1" type="button">1x</button>
+      <button class="speed" data-speed="1.25" type="button">1.25x</button>
+      <button class="speed" data-speed="1.5" type="button">1.5x</button>
+      <button class="speed" data-speed="2" type="button">2x</button>
+    </div>
+  </footer>
+
+  <div id="settings-panel" hidden>
+    <label>
+      <input id="setting-autopause" type="checkbox" checked>
+      Pause playback when the note box is focused
+    </label>
+  </div>
+
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

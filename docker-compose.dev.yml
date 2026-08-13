@@ -1,0 +1,21 @@
+# Development compose: mounts a scratch COPY of the audio folder (never the
+# real publishing masters) and bind-mounts app/ for live reload.
+# Usage: SCRATCH_AUDIO=/path/to/copy docker compose -f docker-compose.dev.yml up --build
+services:
+  audio-reviewer:
+    build:
+      context: .
+      target: dev
+    ports:
+      - "7500:8000"
+    volumes:
+      - ${SCRATCH_AUDIO:?set SCRATCH_AUDIO to a scratch copy of the audio folder}:/audio
+      - ./app:/srv/app
+      - ./tests:/srv/tests
+    environment:
+      AUDIO_DIR: /audio
+      PUID: "1000"
+      PGID: "1000"
+      # Keep .pyc litter out of the bind-mounted app/ and tests/ dirs.
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

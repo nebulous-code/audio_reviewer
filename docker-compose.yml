@@ -1,0 +1,15 @@
+# Quickstart: point the volume at your audiobook folder and `docker compose up -d`.
+# PUID/PGID should match the owner of that folder so notes files land with the
+# right ownership (`id -u` / `id -g`).
+services:
+  audio-reviewer:
+    image: ghcr.io/nebulous-code/audio_reviewer:latest
+    ports:
+      - "7500:8000"
+    volumes:
+      - ${AUDIO_DIR:-./audio}:/audio
+    environment:
+      AUDIO_DIR: /audio
+      PUID: "1000"
+      PGID: "1000"
+    restart: unless-stopped

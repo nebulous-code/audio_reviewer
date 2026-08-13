@@ -1,0 +1,66 @@
+name: build-image
+
+# Run the test suite on every push to ANY branch and on every PR. Only after
+# tests pass do we build the app image and push it to GHCR (on main pushes
+# only). The image is consumed by the deploy compose file on the host
+# (ghcr.io/nebulous-code/audio_reviewer:latest); a Watchtower instance
+# auto-pulls new :latest images nightly. Because Watchtower auto-deploys
+# :latest, the test gate below is what stops a broken commit from reaching
+# the running app.
+on:
+  push:
+    branches: ['**']
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install deps
+        run: pip install -r requirements.txt pytest
+
+      - name: Test
+        run: python -m pytest tests
+
+  build-push:
+    needs: [test]
+    # only build + publish on a real push to main — never on PRs (Watchtower would deploy it)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          # The Dockerfile's LAST stage is `dev` (adds pytest); an untargeted
+          # build would ship test tooling. Production is the `base` stage.
+          target: base
+          push: true
+          tags: |
+            ghcr.io/nebulous-code/audio_reviewer:latest
+            ghcr.io/nebulous-code/audio_reviewer:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
