@@ -53,6 +53,20 @@ html, body {
 
 #topbar h1 { margin: 0; font-size: 17px; font-weight: 600; }
 
+/* On mobile the topbar shows the current chapter instead of the app name. */
+#topbar-info {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text-dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#topbar-info .ti-name { color: var(--text); font-weight: 600; }
+
 /* -- banner (skipped files / orphaned notes) -- */
 
 #banner {
@@ -248,6 +262,7 @@ html, body {
 
 .note {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
   padding: 8px;
   border-radius: 6px;
@@ -537,6 +552,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 
 #reader-nav { display: flex; gap: 6px; }
+#reader-nav button { white-space: nowrap; }
 
 #reader-view {
   flex: 1;
@@ -561,55 +577,98 @@ button:disabled { opacity: 0.4; cursor: default; }
 #layout.sidebar-collapsed #rescan-btn { display: none; }
 #layout.sidebar-collapsed #sidebar-head { justify-content: center; padding: 10px 4px; }
 
-/* -- reader on narrow screens -- */
 
-@media (max-width: 800px) {
-  #layout.sidebar-collapsed { grid-template-columns: 1fr; }
-  #layout.sidebar-collapsed #sidebar { max-height: none; }
+/* -- tab bar: mobile-only navigation, hidden on desktop -- */
 
-  #center.reading {
-    overflow: hidden;
-    height: 45vh; /* bounded so the notes panel keeps its guaranteed space */
-  }
-}
+#tabbar { display: none; }
 
-/* -- narrow screens: stack the three panels, keep the transport pinned -- */
+/* -- narrow screens: three tabs (Chapters / Book / Notes), transport pinned -- */
 
 @media (max-width: 800px) {
   #layout {
     grid-template:
       "topbar" auto
       "banner" auto
-      "sidebar" auto
-      "center" auto
-      "notes" minmax(200px, 1fr)
+      "tabbar" auto
+      "content" 1fr
       "transport" auto
-      / 1fr;
+      / minmax(0, 1fr); /* min-content of a wide row must never widen the page */
+    overflow-x: hidden;
   }
 
-  #sidebar {
-    max-height: 22vh;
-    border-right: none;
+  #tabbar {
+    grid-area: tabbar;
+    display: flex;
+    background: var(--bg-panel);
     border-bottom: 1px solid var(--border);
   }
 
-  #center {
-    padding: 10px 16px;
-    overflow-y: visible;
+  #tabbar .tab {
+    flex: 1;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 9px 0;
+    font-size: 14px;
+    color: var(--text-dim);
   }
 
-  #np-title { font-size: 17px; }
-  #np-meta { margin-bottom: 10px; }
-  #timeline { margin-bottom: 10px; }
+  #tabbar .tab.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
 
-  #notes-panel {
-    border-left: none;
-    border-top: 1px solid var(--border);
+  /* All three panels share the content cell; the active tab picks one.
+     Doubled #layout in the hide rule so it outranks `#center.reading`'s
+     desktop display:flex — otherwise the book paints over other tabs. */
+  #layout #sidebar, #layout #center, #layout #notes-panel {
+    grid-area: content;
+    display: none;
     min-height: 0;
-    overflow: hidden; /* clip to the panel; nothing slides under the transport */
+    border: none;
   }
 
-  #transport { padding: 8px 12px 10px; }
-  #transport-buttons { gap: 6px; }
-  #transport-buttons button { padding: 5px 8px; }
+  #layout[data-tab="chapters"] #sidebar { display: flex; }
+  #layout[data-tab="book"] #center { display: block; }
+  #layout[data-tab="book"] #center.reading { display: flex; }
+  #layout[data-tab="notes"] #notes-panel { display: flex; }
+
+  /* The content row is exactly the leftover viewport height; nothing may
+     grow past it — the book scrolls inside its iframe, not the page. */
+  #center { padding: 10px 12px; overflow: hidden; }
+  #center.reading { padding: 10px 12px; }
+
+  /* the desktop drawer-collapse concept does not exist on mobile */
+  #collapse-btn { display: none; }
+  #layout.sidebar-collapsed { grid-template-columns: 1fr; }
+  #layout.sidebar-collapsed #chapter-list,
+  #layout.sidebar-collapsed #sidebar-title,
+  #layout.sidebar-collapsed #rescan-btn { display: revert; }
+  #layout.sidebar-collapsed #sidebar-head { justify-content: space-between; padding: 10px 12px; }
+
+  /* Chapter identity lives in the topbar up here; the transport's copy
+     would be a useless sliver beside five buttons. */
+  #topbar h1 { display: none; }
+  #topbar-info { display: block; }
+  #transport-info { display: none; }
+
+  /* Compact transport: everything must genuinely fit 375px wide. */
+  #transport { padding: 8px 10px 10px; }
+
+  /* The desktop 1fr-auto-1fr grid can't center here: #transport-info is
+     display:none, so it stops being a grid item and the buttons fall into
+     column 1. Plain centered flex instead. */
+  #transport-row1 { display: flex; justify-content: center; gap: 6px; }
+  #transport-row1-spacer { display: none; }
+  #transport-buttons { gap: 5px; }
+  #transport-buttons button { padding: 5px 8px; font-size: 12px; }
+  #playpause { min-width: 60px; }
+  #transport-info { font-size: 12px; }
+  #seek-row { gap: 8px; font-size: 12px; }
+  #speed-row { gap: 4px; font-size: 12px; }
+  #speed-row > span:first-child { display: none; }   /* "Speed:" label */
+  #transport-status-wrap label { display: none; }    /* "Status:" label */
+  .speed { padding: 4px 7px; font-size: 12px; }
+  #transport-status { font-size: 12px; padding: 2px 6px; }
 }

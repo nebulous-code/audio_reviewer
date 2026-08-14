@@ -203,7 +203,12 @@ function renderSidebar() {
       li.appendChild(bar);
     }
 
-    li.addEventListener("click", () => selectChapter(c.filename, { autoplay: true }));
+    li.addEventListener("click", () => {
+      selectChapter(c.filename, { autoplay: true });
+      // On mobile, picking a chapter is done with the list; jump to where
+      // the listening happens.
+      if (isMobile()) setTab(S.ebook ? "book" : "notes");
+    });
     els.chapterList.appendChild(li);
   }
 }
@@ -255,17 +260,17 @@ async function selectChapter(filename, { autoplay = false, position = null } = {
 
 function renderTransportInfo() {
   const c = currentChapter();
-  if (!c) {
-    els.transportInfo.textContent = "";
-    return;
+  const targets = [els.transportInfo, $("topbar-info")];
+  for (const el of targets) el.textContent = "";
+  if (!c) return;
+  for (const el of targets) {
+    const name = document.createElement("span");
+    name.className = "ti-name";
+    name.textContent = c.name;
+    el.appendChild(name);
+    el.appendChild(document.createTextNode(
+      `  ·  ${c.open_count} open of ${c.note_count}`));
   }
-  els.transportInfo.textContent = "";
-  const name = document.createElement("span");
-  name.className = "ti-name";
-  name.textContent = c.name;
-  els.transportInfo.appendChild(name);
-  els.transportInfo.appendChild(document.createTextNode(
-    `  ·  ${c.open_count} open of ${c.note_count}`));
   els.transportStatus.value = c.status;
   renderSeekTicks();
 }
@@ -821,7 +826,11 @@ function setEbook(filename) {
     els.center.classList.add("reading");
     els.reader.hidden = false;
     els.centerNoBook.hidden = true;
-    initReader(filename);
+    // On mobile the reader lives in the Book tab; initializing it while
+    // that tab is hidden gives the iframe zero height. Defer to setTab.
+    const bookTabHidden = isMobile() &&
+      document.getElementById("layout").dataset.tab !== "book";
+    if (!bookTabHidden) initReader(filename);
   } else {
     els.center.classList.remove("reading");
     els.reader.hidden = true;
@@ -898,6 +907,41 @@ els.readerToc.addEventListener("change", () => {
 $("reader-prev").addEventListener("click", () => { if (S.rendition) S.rendition.prev(); });
 $("reader-next").addEventListener("click", () => { if (S.rendition) S.rendition.next(); });
 
+/* ---------- mobile tabs ---------- */
+
+const isMobile = () => window.matchMedia("(max-width: 800px)").matches;
+
+function setTab(name) {
+  document.getElementById("layout").dataset.tab = name;
+  localStorage.setItem("mobileTab", name);
+  document.querySelectorAll("#tabbar .tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === name);
+  });
+  if (name === "book" && S.ebook) {
+    if (!S.book) {
+      // Reader init was deferred while its tab was hidden (a 0-height
+      // container renders a blank iframe); do it now that it has size.
+      initReader(S.ebook);
+    } else if (S.rendition) {
+      try { S.rendition.resize(); } catch { /* best-effort relayout */ }
+    }
+  }
+  if (name === "notes" && isMobile()) {
+    // Opening Notes on mobile IS the intent to write one, so the tab tap
+    // does what focusing the composer does on desktop: pause and stamp.
+    // Re-stamp to the current position unless a draft or a hand-typed
+    // chip is already waiting, which would be rude to overwrite.
+    if (!els.composerText.value.trim() && S.chipOverride === null) {
+      S.frozenStamp = null;
+    }
+    freezeStamp();
+  }
+}
+
+document.querySelectorAll("#tabbar .tab").forEach((b) => {
+  b.addEventListener("click", () => setTab(b.dataset.tab));
+});
+
 /* ---------- collapsible sidebar ---------- */
 
 function setSidebarCollapsed(collapsed) {
@@ -905,6 +949,10 @@ function setSidebarCollapsed(collapsed) {
   $("collapse-btn").innerHTML = collapsed ? "&#187;" : "&#171;";
   $("collapse-btn").title = collapsed ? "Expand the chapter list" : "Collapse the chapter list";
   localStorage.setItem("sidebarCollapsed", collapsed ? "1" : "0");
+  // The reader's width just changed; nudge epub.js to relayout.
+  if (S.rendition) {
+    setTimeout(() => { try { S.rendition.resize(); } catch { /* best-effort */ } }, 50);
+  }
 }
 
 $("collapse-btn").addEventListener("click", () => {
@@ -965,6 +1013,7 @@ document.addEventListener("keydown", (e) => {
 (function boot() {
   els.settingAutopause.checked = localStorage.getItem("autopause") !== "0";
   setSidebarCollapsed(localStorage.getItem("sidebarCollapsed") === "1");
+  setTab(localStorage.getItem("mobileTab") || "chapters");
   setSpeed(parseFloat(localStorage.getItem("speed")) || 1);
   loadChapters({ keepSelection: false }).catch((err) => {
     els.centerEmpty.hidden = false;
